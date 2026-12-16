@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hotrank — 多平台热榜聚合工具</title>
+<meta name="description" content="hotrank 把 Hacker News、GitHub Trending、V2EX 热门等公开榜单聚合到一份清单：关键词过滤、跨源去重、按热度排序，输出 Markdown 或 JSON。Python 标准库实现，零第三方依赖。">
+<style>
+:root{
+  --bg:#faf9f6; --surface:#ffffff; --ink:#1c1a17; --muted:#6b665e;
+  --line:#e4e0d8; --accent:#c2410c; --accent-ink:#ffffff; --code-bg:#1c1a17; --code-ink:#f3efe8;
+  --radius:10px;
+  --font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#16140f;--surface:#201d17;--ink:#f0ece4;--muted:#a39a8c;--line:#38332a;--accent:#f97316;--code-bg:#0d0c09;--code-ink:#f3efe8}
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.65;overflow-x:clip}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.wrap{max-width:880px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:14px 0;gap:16px;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-weight:700;font-size:1.05rem;color:var(--ink);text-decoration:none}
+.brand span{color:var(--accent)}
+.nav nav{display:flex;gap:18px;font-size:.92rem}
+.nav nav a{color:var(--muted);text-decoration:none}
+.nav nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 40px}
+.hero h1{font-size:clamp(1.9rem,5.5vw,3rem);line-height:1.2;margin:0 0 14px;letter-spacing:-.01em}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p.lead{font-size:1.08rem;color:var(--muted);max-width:38em;margin:0 0 26px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{display:inline-block;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:600;padding:11px 22px;border-radius:var(--radius);transition:transform .15s ease,opacity .15s ease}
+.btn:hover{transform:translateY(-1px)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.facts{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px;padding:0;list-style:none}
+.facts li{font-size:.85rem;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 12px;background:var(--surface)}
+section{padding:38px 0;border-top:1px solid var(--line)}
+section h2{font-size:1.45rem;margin:0 0 8px}
+section .sub{color:var(--muted);margin:0 0 24px;max-width:40em}
+.board{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.board-head{display:flex;justify-content:space-between;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:.85rem;color:var(--muted);flex-wrap:wrap}
+.board ol{margin:0;padding:8px 18px 14px;list-style:none;counter-reset:rank}
+.board li{counter-increment:rank;display:flex;gap:14px;align-items:baseline;padding:9px 0;border-bottom:1px dashed var(--line)}
+.board li:last-child{border-bottom:none}
+.board li::before{content:counter(rank);font-family:var(--mono);font-weight:700;color:var(--accent);min-width:1.6em;text-align:right}
+.board li a{color:var(--ink);text-decoration:none;font-weight:500}
+.board li a:hover{color:var(--accent);text-decoration:underline}
+.src{margin-left:auto;font-size:.8rem;color:var(--muted);white-space:nowrap;font-family:var(--mono)}
+.note{font-size:.88rem;color:var(--muted);margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h3{margin:0 0 6px;font-size:1.02rem}
+.card p{margin:0;color:var(--muted);font-size:.94rem}
+.card .tag{font-family:var(--mono);font-size:.8rem;color:var(--accent)}
+pre{background:var(--code-bg);color:var(--code-ink);border-radius:var(--radius);padding:18px;overflow-x:auto;font-family:var(--mono);font-size:.88rem;line-height:1.7;margin:0 0 16px}
+pre .c{opacity:.55}
+code{font-family:var(--mono);font-size:.92em}
+p code,li code{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+ul.plain{margin:0;padding-left:1.2em;color:var(--muted)}
+ul.plain li{margin:6px 0}
+ul.plain strong{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:28px 0 44px;color:var(--muted);font-size:.9rem}
+footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .btn{transition:none}
+  .btn:hover{transform:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="brand" href="./">hot<span>rank</span></a>
+    <nav>
+      <a href="#board">样例榜单</a>
+      <a href="#features">功能</a>
+      <a href="#usage">安装使用</a>
+      <a href="https://github.com/Dd1151/xianzhidedongxi">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <h1>几个平台的热榜，<br>一份清单<em>看完</em>。</h1>
+    <p class="lead">hotrank 把 Hacker News、GitHub Trending、V2EX 热门等公开榜单的标题抓回来，关键词过滤、跨源去重、按出现次数与热度排序，输出 Markdown 或 JSON。一个 Python 文件，零第三方依赖。</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/Dd1151/xianzhidedongxi">在 GitHub 查看源码</a>
+      <a class="btn ghost" href="#usage">看安装方法</a>
+    </div>
+    <ul class="facts">
+      <li>Python 3.9+</li>
+      <li>零第三方依赖</li>
+      <li>MIT 开源</li>
+      <li>只抓公开榜单</li>
+    </ul>
+  </div>
+
+  <section id="board">
+    <h2>聚合出来长这样</h2>
+    <p class="sub">下面是仓库 <code>examples/</code> 里的真实样例输出节选，同一标题在多个来源出现会自动合并计数。</p>
+    <div class="board">
+      <div class="board-head"><span>$ python3 hotrank.py --limit 30</span><span>Markdown 输出</span></div>
+      <ol>
+        <li><a href="https://jonathannen.com/principles-of-loop-engineering/">Principles of Loop Engineering</a><span class="src">Hacker News</span></li>
+        <li><a href="https://simonwillison.net/2026/Dec/13/astra-is-a-beast/">GPT-6.3 Astra is a beast at video creation and 3D modeling</a><span class="src">Hacker News</span></li>
+        <li><a href="https://apnews.com/article/albatross-oldest-bird-hawaiian-islands-646731ead82f0d3abb03ade0481284b4">Wisdom, believed to be the oldest wild bird, spotted on Hawaiian island</a><span class="src">Hacker News</span></li>
+        <li><a href="https://www.twardoch.com/download/polishhowto/index.html">Polish Diacritics: How To?</a><span class="src">Hacker News</span></li>
+        <li><a href="https://api-docs.deepseek.com/zh-cn/updates/">DeepSeek-v4.1-Flash-1214</a><span class="src">Hacker News</span></li>
+      </ol>
+    </div>
+    <p class="note">样例标题来自仓库 examples/sample.md 的实际运行结果；榜单内容实时变化，以你本地运行输出为准。</p>
+  </section>
+
+  <section id="features">
+    <h2>它能做什么</h2>
+    <p class="sub">为每天扫一遍科技圈热点的人做的小工具：不刷三个站，一条命令出一份清单。</p>
+    <div class="grid">
+      <div class="card">
+        <div class="tag">多源聚合</div>
+        <h3>三个内置源，可扩展</h3>
+        <p>内置 Hacker News、GitHub Trending、V2EX 热门，均为公开页面无需登录；在 <code>BUILTIN_SOURCES</code> 里加条目即可扩展，支持 html 与 json 两种解析。</p>
+      </div>
+      <div class="card">
+        <div class="tag">过滤与去重</div>
+        <h3>只留关心的，合并重复的</h3>
+        <p><code>--keyword AI</code> 只保留含关键词的标题；同一标题跨源出现自动合并，统计出现次数与来源，按次数和热度降序。</p>
+      </div>
+      <div class="card">
+        <div class="tag">两种输出</div>
+        <h3>Markdown 或 JSON</h3>
+        <p>Markdown 直接贴进笔记或日报；JSON 喂给脚本、机器人或自己的信息流。单源抓取失败只跳过并警告，不中断整体。</p>
+      </div>
+      <div class="card">
+        <div class="tag">抓取礼仪</div>
+        <h3>克制且安全</h3>
+        <p>请求间隔 1 秒、明确标识 User-Agent、仅 https、拒绝私网地址防 SSRF、15 秒超时、响应上限 2 MB，不带任何凭据。</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="usage">
+    <h2>安装使用</h2>
+    <p class="sub">无需安装依赖，Python 3.9+ 即可运行。</p>
+    <pre><span class="c"># 克隆仓库</span>
+git clone https://github.com/Dd1151/xianzhidedongxi.git
+cd xianzhidedongxi
+
+<span class="c"># 聚合全部内置源，输出前 30 条 Markdown</span>
+python3 hotrank.py --limit 30
+
+<span class="c"># 只看某个源、只保留含 AI 的标题</span>
+python3 hotrank.py --sources hackernews --keyword AI
+
+<span class="c"># 输出 JSON / 列出内置数据源</span>
+python3 hotrank.py --format json --limit 10
+python3 hotrank.py --list-sources</pre>
+    <ul class="plain">
+      <li><strong>测试</strong>：<code>python3 -m unittest discover -s tests -v</code>，使用本地样例数据，不依赖网络。</li>
+      <li><strong>扩展数据源</strong>：在 <code>hotrank.py</code> 的 <code>BUILTIN_SOURCES</code> 中添加条目，<code>type</code> 支持 <code>html</code> 与 <code>json</code>。</li>
+      <li><strong>边界</strong>：只聚合公开榜单的标题与链接，不绕过登录、验证码或访问控制；请遵守各站点服务条款与 robots 规则。</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap row">
+    <div>hotrank © 2026 <a href="https://github.com/Dd1151">Dd1151</a> · <a href="https://github.com/Dd1151/xianzhidedongxi/blob/main/LICENSE">MIT 许可证</a></div>
+    <div><a href="https://github.com/Dd1151/xianzhidedongxi">github.com/Dd1151/xianzhidedongxi</a></div>
+    <!-- Simafri 推广链接占位：VPS 开通后在此处加入
+         <a href="https://simafri.com/en/vps/" rel="sponsored">Powered by Simafri VPS</a>
+         以及 Markleex 项目页链接（开通后由 Simafri 控制台提供）。开通前不要挂假链接。 -->
+  </div>
+</footer>
+</body>
+</html>
