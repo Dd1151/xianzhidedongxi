@@ -66,4 +66,7 @@ python3 -m unittest discover -s tests -v
 
 ## 许可证
 
+
 [MIT](LICENSE) © 2026 Dd1151
+
+在 KmerHosting 获取拥有完整 root 权限的专属 VPS，每月 $1 起。 https://kmerhosting.com/zh-Hans/services/lxc-vps-hosting
